@@ -18,13 +18,13 @@ one command on a fresh machine, then start your agent.
 ### Windows (PowerShell)
 
 ```powershell
-irm https://raw.githubusercontent.com/xStanler/stanler-skills/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/xStanler/stanler-skills/master/install.ps1 | iex
 ```
 
 ### macOS / Linux
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/xStanler/stanler-skills/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/xStanler/stanler-skills/master/install.sh | bash
 ```
 
 Needs `git` (on Windows: `winget install Git.Git`). Some skills need their own tools; see the
