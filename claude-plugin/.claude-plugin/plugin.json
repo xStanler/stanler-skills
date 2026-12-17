@@ -1,0 +1,8 @@
+{
+  "name": "stanler-skills",
+  "description": "Reminds Claude to check its installed skills before starting a task (part of the stanler-skills pack).",
+  "version": "0.1.0",
+  "author": { "name": "xStanler" },
+  "homepage": "https://github.com/xStanler/stanler-skills",
+  "license": "MIT"
+}

@@ -1,0 +1,83 @@
+# Every skill in the pack, fetched from its original repo at a pinned commit.
+# Columns (whitespace separated):
+#   name     folder name it is installed as
+#   groups   comma-separated group ids from groups.conf ("core" = always installed and visible)
+#   repo     GitHub owner/repo, or "local" for skills in this repo's skills/ folder
+#   commit   full commit SHA ("-" for local)
+#   path     folder of the skill in that repo ("." = the repo root)
+#   include  optional, for path "." only: comma-separated top-level entries to copy
+#            (default: everything except dot-folders); "!name" entries instead copy
+#            everything except those
+# Bump commits with scripts/bump.sh, check the diff, commit this file.
+
+# name                         groups                          repo                            commit                                    path                                   include
+ask-stanler                    core                            local                           -                                         skills/ask-stanler
+
+# --- planning
+grilling                       planning                        mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/productivity/grilling
+grill-with-docs                planning                        mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/grill-with-docs
+to-spec                        planning                        mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/to-spec
+to-tickets                     planning                        mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/to-tickets
+to-questionnaire               planning                        mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/productivity/to-questionnaire
+wayfinder                      planning                        mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/wayfinder
+
+# --- project coding
+implement                      project-coding                  mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/implement
+tdd                            project-coding                  mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/tdd
+diagnosing-bugs                project-coding                  mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/diagnosing-bugs
+code-review                    project-coding                  mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/code-review
+codebase-design                project-coding                  mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/codebase-design
+improve-codebase-architecture  project-coding                  mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/improve-codebase-architecture
+domain-modeling                project-coding                  mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/domain-modeling
+prototype                      project-coding,competitive-coding mattpocock/skills             61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/prototype
+wizard                         project-coding                  mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/wizard
+# undecided:
+# implement-spec               project-coding                  mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/implement-spec
+
+# --- competitive coding
+hackathon                      competitive-coding              draht-dev/draht                 347e465f58c2579372abf07c905c1480c5559474  skills/hackathon
+orch-build-mvp                 competitive-coding              affaan-m/everything-claude-code 9e53ecea6400ec3ded1c1dfeaff1a88ed7b50b79  skills/orch-build-mvp
+search-first                   competitive-coding              affaan-m/everything-claude-code 9e53ecea6400ec3ded1c1dfeaff1a88ed7b50b79  skills/search-first
+ui-demo                        competitive-coding              affaan-m/everything-claude-code 9e53ecea6400ec3ded1c1dfeaff1a88ed7b50b79  skills/ui-demo
+frontend-slides                competitive-coding              affaan-m/everything-claude-code 9e53ecea6400ec3ded1c1dfeaff1a88ed7b50b79  skills/frontend-slides
+browser-qa                     competitive-coding              affaan-m/everything-claude-code 9e53ecea6400ec3ded1c1dfeaff1a88ed7b50b79  skills/browser-qa
+dispatching-parallel-agents    competitive-coding              obra/superpowers                522986dabe61efd8bee711a6ffe30df679cf6195  skills/dispatching-parallel-agents
+
+# --- git & workflow
+pr                             git-workflow                    mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/pr
+triage                         git-workflow                    mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/triage
+retro                          git-workflow                    mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/retro
+handoff                        git-workflow                    mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/productivity/handoff
+
+# --- UI/UX
+apple-design                   ui-ux                           boraoztunc/skills               ad0e3ac51f7d16faf6db74e3cce251815753640f  apple-design
+unslop                         ui-ux                           heydamir/unslop                 896748a3220f50b16070b065941d9abba9e9b4f3  skills/unslop
+scrolltide-ai-studio           ui-ux                           scrolltide/ai-studio-skill      c8f31ea93ee21ffc1531f7acdcc9a76d9775f062  skills/scrolltide-ai-studio
+reanimate                      ui-ux                           NiazMorshed2007/reanimate       3f7a55a2986a84ca2173e86ee9127eefe31d046d  skills/reanimate
+
+# --- video & audio
+ffmpeg-skill                   video                           kajisho5/ffmpeg-skill           738ed63beeaa54e8769c7e771afd0d796ee2ab27  .                                      SKILL.md,LICENSE,scripts,references,docs,templates,assets
+remotion-best-practices        video                           remotion-dev/skills             5aa7ec5dea3e3f8dcb97345393b05a4f43648e1a  skills/remotion-best-practices
+video-editing                  video                           affaan-m/everything-claude-code 9e53ecea6400ec3ded1c1dfeaff1a88ed7b50b79  skills/video-editing
+captions                       video                           fahniazz/claude-shorts-skills   e744eb1d06f87517d308531440c524c904ce0b24  skills/captions
+cartoon-3d-short               video                           fahniazz/claude-shorts-skills   e744eb1d06f87517d308531440c524c904ce0b24  skills/cartoon-3d-short
+minecraft-shorts               video                           fahniazz/claude-shorts-skills   e744eb1d06f87517d308531440c524c904ce0b24  skills/minecraft-shorts
+minecraft-story                video                           fahniazz/claude-shorts-skills   e744eb1d06f87517d308531440c524c904ce0b24  skills/minecraft-story
+cinetic                        video                           Leonxlnx/cinetic                ba59853731b5c1a8053fcdc979120f62921ce040  skills/cinetic
+motionmaxxing                  video                           Tejashmakwana/motionmaxxing     8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c  .
+whisperx                       video                           ThePlasmak/whisperx             4cec485d4798675c0ccda54797f8dd47d19b84d1  .
+librosa-audio                  video                           xjtulyc/awesome-rosetta-skills  6cffda43d7cd6c07c563e2f2e24a88a615bcf003  skills/16-art-music/librosa-audio
+
+# --- research & learning
+research                       research                        mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/engineering/research
+teach                          research                        mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/productivity/teach
+visualize                      research                        Aaryan1524/Visualize            b4811cfd3c1b7ebb3907979a22be6879c86052d2  .                                      !gallery
+# --- agent tooling
+writing-for-agents             agent-tooling                   mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/productivity/writing-for-agents
+find-skills                    agent-tooling                   vercel-labs/skills              97dc068369c333513f644050f39315cb745d73d4  skills/find-skills
+# undecided (was chief-of-staff, renamed upstream):
+# ea                           agent-tooling                   mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/in-progress/ea
+
+# --- general purpose
+caveman                        general,competitive-coding      JuliusBrussee/caveman           c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97  skills/caveman
+wait-what                      general                         mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/productivity/wait-what

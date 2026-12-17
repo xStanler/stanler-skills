@@ -1,0 +1,11 @@
+{
+  "name": "stanler-skills",
+  "owner": { "name": "xStanler" },
+  "plugins": [
+    {
+      "name": "stanler-skills",
+      "source": "./claude-plugin",
+      "description": "Skill reminder hook for the stanler-skills pack. Install the pack with its installer, not only this plugin."
+    }
+  ]
+}
