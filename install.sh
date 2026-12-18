@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # stanler-skills for macOS and Linux: a grouped agent skill pack with modes.
 # Fresh machine:
-#   curl -fsSL https://raw.githubusercontent.com/xStanler/stanler-skills/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/xStanler/stanler-skills/master/install.sh | bash
 # Or, from a clone:
 #   ./install.sh
 #
@@ -18,7 +18,7 @@
 #   stanler-skills --help
 #
 # No questions (scripts, CI):
-#   STANLER_SKILLS_GROUPS=all or planning,video,...
+#   STANLER_SKILLS_GROUPS=all or planning,video,...   STANLER_SKILLS_SKIP=hackathon,caveman
 #   STANLER_SKILLS_AGENTS=all or claude,codex,cursor,gemini
 #   STANLER_SKILLS_HOOK=smart, always or off
 
@@ -78,12 +78,12 @@ A_HOME=("$HOME/.claude" "$HOME/.codex" "$HOME/.cursor" "$HOME/.gemini")
 # ---------------------------------------------------------------- prompts
 # Arrow-key menus in the style of `npx skills` / @clack/prompts, as in stanler-nvim-setup.
 # Keys are read from /dev/tty, so they work with "curl | bash" too. Works with bash 3.2.
-R=$'\033[0m' DIM=$'\033[90m' CYAN=$'\033[36m' GREEN=$'\033[32m' BOLD=$'\033[1m' INV=$'\033[30;46m'
+R=$'\033[0m' DIM=$'\033[90m' CYAN=$'\033[36m' GREEN=$'\033[32m' YELLOW=$'\033[33m' BOLD=$'\033[1m' INV=$'\033[30;46m'
 CLR=$'\033[2K'
 TTY="${STANLER_SKILLS_TTY:-/dev/tty}"
 has_tty() {
 	[[ -n "${TTY_OPEN:-}" ]] && return 0
-	[[ -t 1 ]] || return 1
+	[[ -t 1 || -n "${STANLER_SKILLS_TTY:-}" ]] || return 1 # STANLER_SKILLS_TTY: keys from a file, for tests
 	{ : <"$TTY"; } 2>/dev/null || return 1
 	exec 3<"$TTY"; TTY_OPEN=1
 }
@@ -106,11 +106,14 @@ read_key() {
 	case "$k" in
 		$'\033')
 			if IFS= read -rsn2 -t 1 -u 3 rest; then
-				case "$rest" in "[A" | "OA") KEY=up ;; "[B" | "OB") KEY=down ;; *) KEY=other ;; esac
+				case "$rest" in
+					"[A" | "OA") KEY=up ;; "[B" | "OB") KEY=down ;; "[C" | "OC") KEY=right ;; "[D" | "OD") KEY=left ;;
+					*) KEY=other ;;
+				esac
 			else KEY=esc; fi ;;
 		" ") KEY=space ;;
 		"") KEY=enter ;;
-		$'\t') KEY=down ;;
+		$'\t') KEY=tab ;;
 		*) KEY="$k" ;;
 	esac
 }
@@ -130,7 +133,7 @@ select_one() {
 		read_key
 		case "$KEY" in
 			up | k) cur=$(((cur - 1 + n) % n)) ;;
-			down | j) cur=$(((cur + 1) % n)) ;;
+			down | j | tab) cur=$(((cur + 1) % n)) ;;
 			enter) CHOICE=$cur; break ;;
 			esc | q | Q) CHOICE=-1; break ;;
 		esac
@@ -160,7 +163,7 @@ select_many() {
 		read_key
 		case "$KEY" in
 			up | k) cur=$(((cur - 1 + n) % n)) ;;
-			down | j) cur=$(((cur + 1) % n)) ;;
+			down | j | tab) cur=$(((cur + 1) % n)) ;;
 			space) CHECKED[cur]=$((1 - CHECKED[cur])) ;;
 			a | A)
 				all=0
@@ -176,33 +179,146 @@ select_many() {
 	close_prompt "$rows" "$title" "${picked:-none}"
 }
 
+# Groups (G_*) that open into their skills (L_*). Updates SK_ON (0/1 per skill). Returns 1 for Esc / q.
+# One group is open at a time, so the list fits the screen.
+group_count() { # sets GC_ON / GC_ALL for group $1
+	local i; GC_ON=0 GC_ALL=0
+	for i in "${!L_NAME[@]}"; do
+		has "${L_GROUPS[i]}" "${G_ID[$1]}" || continue
+		GC_ALL=$((GC_ALL + 1)); [[ ${SK_ON[i]} == 1 ]] && GC_ON=$((GC_ON + 1))
+	done
+	return 0
+}
+build_rows() { # ROWS_G / ROWS_S: group index and skill index (-1 for the group's own row)
+	local g i; ROWS_G=() ROWS_S=()
+	for g in "${!G_ID[@]}"; do
+		ROWS_G+=("$g"); ROWS_S+=(-1)
+		((g == OPEN)) || continue
+		for i in "${!L_NAME[@]}"; do has "${L_GROUPS[i]}" "${G_ID[g]}" && { ROWS_G+=("$g"); ROWS_S+=("$i"); }; done
+	done
+	return 0
+}
+cut_to() { local w=$(($2 > 0 ? $2 : 0)); echo "${1:0:$w}"; }
+select_skills() {
+	local title="$1" cur=0 height=0 lines r g s n i all width name hint picked=""
+	OPEN=-1
+	width=$(cols)
+	gap
+	printf '\033[?25l'
+	while :; do
+		build_rows
+		n=${#ROWS_G[@]}
+		printf '%s%s◆%s  %s%s%s\n' "$CLR" "$CYAN" "$R" "$BOLD" "$title" "$R"
+		printf '%s%s│%s  %sup/down move  space toggle  tab open/close a group  a all/none  enter confirm%s\n' "$CLR" "$CYAN" "$R" "$DIM" "$R"
+		for ((r = 0; r < n; r++)); do
+			g=${ROWS_G[r]} s=${ROWS_S[r]}
+			printf '%s%s│%s  ' "$CLR" "$CYAN" "$R"
+			if ((s >= 0)); then
+				name="${L_NAME[s]}"; hint="$(cut_to "$(hint_of "$name")" $((width - ${#name} - 16)))"
+				printf '    '
+				((r == cur)) && printf '%s❯%s ' "$CYAN" "$R" || printf '  '
+				[[ ${SK_ON[s]} == 1 ]] && printf '%s◼%s ' "$GREEN" "$R" || printf '%s◻%s ' "$DIM" "$R"
+				((r == cur)) && printf '%s%s%s' "$BOLD" "$name" "$R" || printf '%s' "$name"
+			else
+				group_count "$g"
+				name="${G_LABEL[g]}"; hint="$(cut_to "$GC_ON/$GC_ALL: ${G_HINT[g]}" $((width - ${#name} - 14)))"
+				((r == cur)) && printf '%s❯%s ' "$CYAN" "$R" || printf '  '
+				if ((GC_ON == GC_ALL)); then printf '%s◼%s ' "$GREEN" "$R"
+				elif ((GC_ON)); then printf '%s▣%s ' "$YELLOW" "$R"
+				else printf '%s◻%s ' "$DIM" "$R"; fi
+				((g == OPEN)) && printf '%sv %s' "$DIM" "$R" || printf '%s> %s' "$DIM" "$R"
+				((r == cur)) && printf '%s%s%s' "$BOLD" "$name" "$R" || printf '%s' "$name"
+			fi
+			printf '  %s%s%s\n' "$DIM" "$hint" "$R"
+		done
+		printf '%s%s└%s\n' "$CLR" "$CYAN" "$R"
+		# Pad to the tallest list drawn so far, so closing a group leaves no stale lines
+		lines=$((n + 3))
+		for ((i = lines; i < height; i++)); do printf '%s\n' "$CLR"; done
+		((lines > height)) && height=$lines
+		read_key
+		g=${ROWS_G[cur]} s=${ROWS_S[cur]}
+		case "$KEY" in
+			up | k) cur=$(((cur - 1 + n) % n)) ;;
+			down | j) cur=$(((cur + 1) % n)) ;;
+			tab | right | left | l | h)
+				case "$KEY" in
+					right | l) OPEN=$g ;;
+					left | h) OPEN=-1 ;;
+					tab) if ((OPEN == g)); then OPEN=-1; else OPEN=$g; fi ;;
+				esac
+				build_rows # keep the cursor on the group's own row
+				for ((r = 0; r < ${#ROWS_G[@]}; r++)); do ((ROWS_S[r] < 0 && ROWS_G[r] == g)) && cur=$r; done ;;
+			space)
+				if ((s >= 0)); then SK_ON[s]=$((1 - SK_ON[s]))
+				else
+					group_count "$g"; all=0; ((GC_ON < GC_ALL)) && all=1
+					for i in "${!L_NAME[@]}"; do has "${L_GROUPS[i]}" "${G_ID[g]}" && SK_ON[i]=$all; done
+				fi ;;
+			a | A)
+				all=0
+				for i in "${!L_NAME[@]}"; do has "${L_GROUPS[i]}" core || [[ ${SK_ON[i]} == 1 ]] || all=1; done
+				for i in "${!L_NAME[@]}"; do has "${L_GROUPS[i]}" core || SK_ON[i]=$all; done ;;
+			enter) break ;;
+			esc | q | Q) cursor_on; close_prompt "$height" "$title" cancelled; return 1 ;;
+		esac
+		printf '\033[%dA' "$height"
+	done
+	cursor_on
+	for g in "${!G_ID[@]}"; do
+		group_count "$g"
+		if ((GC_ON == GC_ALL)); then picked+="${picked:+, }${G_LABEL[g]}"
+		elif ((GC_ON)); then picked+="${picked:+, }${G_LABEL[g]} ($GC_ON/$GC_ALL)"; fi
+	done
+	close_prompt "$height" "$title" "${picked:-none}"
+}
+
 # ---------------------------------------------------------------- helpers
 NOTES=()
 add_note() { NOTES+=("$*"); }
 has() { case ",$1," in *",$2,"*) return 0 ;; esac; return 1; } # has "a,b,c" b
 trim() { local s="$1"; s="${s#"${s%%[![:space:]]*}"}"; echo "${s%"${s##*[![:space:]]}"}"; }
-conf_get() { [[ -f "$1" ]] && sed -n "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*//p" "$1" | tail -n1 | sed 's/[[:space:]]*$//' || true; }
+conf_get() { [[ -f "$1" ]] && tr -d '\r' <"$1" | sed -n "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*//p" | tail -n1 | sed 's/[[:space:]]*$//' || true; }
 
 # Pack files
 G_ID=() G_LABEL=() G_HINT=() M_ID=() M_LABEL=() M_GROUPS=() M_HINT=()
 L_NAME=() L_GROUPS=() L_REPO=() L_COMMIT=() L_PATH=() L_INC=()
 load_pack() {
 	local line a b c d
+	# Lines are stripped of \r: a Windows checkout may have CRLF endings
 	while IFS= read -r line; do
+		line="${line%$'\r'}"
 		[[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
 		IFS='|' read -r a b c <<<"$line"
 		G_ID+=("$(trim "$a")"); G_LABEL+=("$(trim "$b")"); G_HINT+=("$(trim "$c")")
 	done <"$PACK_DIR/groups.conf"
 	while IFS= read -r line; do
+		line="${line%$'\r'}"
 		[[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
 		IFS='|' read -r a b c d <<<"$line"
 		M_ID+=("$(trim "$a")"); M_LABEL+=("$(trim "$b")"); M_GROUPS+=("$(trim "$c")"); M_HINT+=("$(trim "$d")")
 	done <"$PACK_DIR/modes.conf"
-	while read -r a b c d line; do
+	while IFS= read -r line; do
+		line="${line%$'\r'}"
+		read -r a b c d line <<<"$line"
 		[[ -z "$a" || "$a" == \#* ]] && continue
 		set -- $line
 		L_NAME+=("$a"); L_GROUPS+=("$b"); L_REPO+=("$c"); L_COMMIT+=("$d"); L_PATH+=("${1:-}"); L_INC+=("${2:-}")
 	done <"$PACK_DIR/skills.lock"
+}
+HN_NAME=() HN_HINT=()
+hint_of() { # hint for skill $1 from hints.conf, loaded on first use
+	local line a b i
+	if ((${#HN_NAME[@]} == 0)) && [[ -f "$PACK_DIR/hints.conf" ]]; then
+		while IFS= read -r line; do
+			line="${line%$'\r'}"
+			[[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+			IFS='|' read -r a b <<<"$line"
+			HN_NAME+=("$(trim "$a")"); HN_HINT+=("$(trim "$b")")
+		done <"$PACK_DIR/hints.conf"
+	fi
+	for i in "${!HN_NAME[@]}"; do [[ "${HN_NAME[i]}" == "$1" ]] && { echo "${HN_HINT[i]}"; return 0; }; done
+	return 0
 }
 
 # Installed skills: "name = commit" in installed.conf, kept in two arrays
@@ -235,6 +351,8 @@ save_settings() {
 	{
 		echo "# stanler-skills settings. Written by the installer; edit, then run stanler-skills."
 		echo "groups = $SEL_GROUPS"
+		echo "skills = $PICKED"
+		echo "known = $KNOWN"
 		echo "seen = ${G_ID[*]}"
 		echo "agents = $SEL_AGENTS"
 		echo "mode = $MODE"
@@ -401,6 +519,8 @@ load_installed
 MODE="$(conf_get "$SETTINGS_FILE" mode)"; MODE="${MODE:-all}"
 SEL_GROUPS="$(conf_get "$SETTINGS_FILE" groups)"
 SEL_AGENTS="$(conf_get "$SETTINGS_FILE" agents)"
+PICKED="$(conf_get "$SETTINGS_FILE" skills)"
+KNOWN="$(conf_get "$SETTINGS_FILE" known)"
 HOOK="$(conf_get "$SETTINGS_FILE" hook)"; HOOK="${HOOK:-smart}"
 
 # Link visible skills into each selected agent's folder; unlink everything else of ours
@@ -517,22 +637,40 @@ note "Pack: $PACK_STATE"
 FIRST=""; [[ -f "$SETTINGS_FILE" ]] || FIRST=1
 ASK=""; [[ -n "$FIRST" || "$CMD" == update ]] && has_tty && ASK=1
 
-# Groups
+# Skills. Saved as the exact skills you ticked ("skills") and every skill you were shown ("known").
+# A skill added to the pack later is on when you use one of its groups ("groups"), off otherwise.
 SEEN="$(conf_get "$SETTINGS_FILE" seen)"
-LABELS=() HINTS=() CHECKED=()
-for g in "${!G_ID[@]}"; do
-	count=0; for i in "${!L_NAME[@]}"; do has "${L_GROUPS[i]}" "${G_ID[g]}" && count=$((count + 1)); done
-	LABELS+=("${G_LABEL[g]}"); HINTS+=("$count skills: ${G_HINT[g]}")
-	if [[ -n "$FIRST" ]] || ! has "$SEEN" "${G_ID[g]}" || has "$SEL_GROUPS" "${G_ID[g]}"; then CHECKED+=(1); else CHECKED+=(0); fi
+ENV_GROUPS="${STANLER_SKILLS_GROUPS:-}" ENV_SKIP="${STANLER_SKILLS_SKIP:-}"
+SK_ON=()
+for i in "${!L_NAME[@]}"; do
+	if has "${L_GROUPS[i]}" core; then SK_ON[i]=1; continue; fi
+	on=0
+	IFS=, read -ra gs <<<"${L_GROUPS[i]}"
+	if [[ -n "$ENV_GROUPS" ]]; then
+		for g in "${gs[@]}"; do { has "$ENV_GROUPS" all || has "$ENV_GROUPS" "$g"; } && on=1; done
+		has "$ENV_SKIP" "${L_NAME[i]}" && on=0
+	elif [[ -n "$FIRST" ]]; then on=1
+	elif has "$KNOWN" "${L_NAME[i]}"; then has "$PICKED" "${L_NAME[i]}" && on=1
+	else
+		for g in "${gs[@]}"; do { has "$SEL_GROUPS" "$g" || ! has "$SEEN" "$g"; } && on=1; done
+	fi
+	SK_ON[i]=$on
 done
-if [[ -n "${STANLER_SKILLS_GROUPS:-}" ]]; then
-	for g in "${!G_ID[@]}"; do
-		if has "$STANLER_SKILLS_GROUPS" all || has "$STANLER_SKILLS_GROUPS" "${G_ID[g]}"; then CHECKED[g]=1; else CHECKED[g]=0; fi
-	done
-elif [[ -n "$ASK" ]]; then
-	select_many "Which skill groups do you want?" || { outro "Cancelled, nothing changed"; exit 0; }
+if [[ -n "$ASK" && -z "$ENV_GROUPS" ]]; then
+	select_skills "Which skills do you want?" || { outro "Cancelled, nothing changed"; exit 0; }
 fi
-SEL_GROUPS=""; for g in "${!G_ID[@]}"; do [[ ${CHECKED[g]} == 1 ]] && SEL_GROUPS+="${SEL_GROUPS:+,}${G_ID[g]}"; done
+# A group is in use when it has a ticked skill of its own (shared ones like prototype don't count)
+SEL_GROUPS="" PICKED="" KNOWN=""
+for g in "${!G_ID[@]}"; do
+	for i in "${!L_NAME[@]}"; do
+		[[ "${L_GROUPS[i]}" == "${G_ID[g]}" && ${SK_ON[i]} == 1 ]] && { SEL_GROUPS+="${SEL_GROUPS:+,}${G_ID[g]}"; break; }
+	done
+done
+for i in "${!L_NAME[@]}"; do
+	has "${L_GROUPS[i]}" core && continue
+	KNOWN+="${KNOWN:+,}${L_NAME[i]}"
+	[[ ${SK_ON[i]} == 1 ]] && PICKED+="${PICKED:+,}${L_NAME[i]}"
+done
 
 # Agents
 LABELS=() HINTS=() CHECKED=()
@@ -564,14 +702,9 @@ if [[ -n "$ASK" && -z "${STANLER_SKILLS_HOOK:-}" ]] && has "$SEL_AGENTS" claude;
 	HOOK="${hooks[CHOICE]}"
 fi
 
-# Skills: core + every skill in a chosen group
+# Skills: core + every ticked skill
 WANTED=()
-for i in "${!L_NAME[@]}"; do
-	keep=""; has "${L_GROUPS[i]}" core && keep=1
-	IFS=, read -ra gs <<<"${L_GROUPS[i]}"
-	for g in "${gs[@]}"; do has "$SEL_GROUPS" "$g" && keep=1; done
-	[[ -n "$keep" ]] && WANTED+=("$i")
-done
+for i in "${!L_NAME[@]}"; do [[ ${SK_ON[i]} == 1 ]] && WANTED+=("$i"); done
 step "Fetching ${#WANTED[@]} skills"
 mkdir -p "$STORE_DIR" "$CACHE_DIR"
 FAILED=()

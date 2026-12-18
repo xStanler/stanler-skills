@@ -32,15 +32,20 @@ Needs `git` (on Windows: `winget install Git.Git`). Some skills need their own t
 
 ### Choosing skills
 
-The installer asks three things. Everything is checked; uncheck what you don't need:
+The installer asks three things. Everything is checked; uncheck what you don't need. Press **Tab** on a group
+to open it and pick single skills:
 
 ```
-◆  Which skill groups do you want?
-│  up/down move  space toggle  a all/none  enter confirm
-│  ❯ ◼ Planning            6 skills: shape an idea before code: interviews, specs, tickets, roadmaps
-│    ◼ Project coding      9 skills: careful work on a real project: TDD, reviews, architecture, debugging
-│    ◼ Competitive coding  9 skills: hackathons and fast vibecoding: MVP first, demo, pitch
-│    ◼ Video & audio       11 skills: ffmpeg, Remotion, shorts, captions, transcription, music analysis
+◆  Which skills do you want?
+│  up/down move  space toggle  tab open/close a group  a all/none  enter confirm
+│    ◼ > Planning            6/6: shape an idea before code: interviews, specs, tickets, roadmaps
+│    ◼ > Project coding      9/9: careful work on a real project: TDD, reviews, architecture, debugging
+│  ❯ ▣ v Competitive coding  7/9: hackathons and fast vibecoding: MVP first, demo, pitch
+│        ◼ prototype                    throwaway prototype for one design question
+│        ◻ hackathon                    challenge page -> working demo, prize tracks, tickets
+│        ◼ orch-build-mvp               MVP in thin slices, builder + checker agents
+│        …
+│    ◼ > Video & audio       11/11: ffmpeg, Remotion, shorts, captions, transcription, music analysis
 │    …
 └
 ◆  Which agents should get the skills?
@@ -55,18 +60,30 @@ The installer asks three things. Everything is checked; uncheck what you don't n
 └
 ```
 
-Agents found on the machine are pre-checked. Your choice is saved in `~/.stanler-skills/settings.conf`.
+| Key | On a group | On a skill |
+|---|---|---|
+| Space | all its skills on, or all off | that skill on / off |
+| Tab | open / close it (one group open at a time) | close its group |
+| → / ← | open / close it | |
+| a | every skill on, or every skill off | |
 
-**Change it later**, add or remove groups and agents, with `--update`. It pulls the latest pack and shows the same
-checklists with your current choice (groups you have and new ones checked, ones you turned off unchecked).
-Skills of unchecked groups are removed:
+`◼` all on, `▣` some on, `◻` none. A skill in two groups (like `prototype`) is one skill: ticking it in one group
+ticks it in the other. Agents found on the machine are pre-checked.
+
+Your choice is saved in `~/.stanler-skills/settings.conf`: the exact skills you ticked, and which ones you've been
+shown. A skill **added to the pack later** is on if you use one of its groups (a group with a ticked skill of its own),
+off otherwise.
+
+**Change it later**, add or remove skills and agents, with `--update`. It pulls the latest pack and shows the same
+checklists with your current choice. Skills you untick are removed:
 
 ```sh
 stanler-skills --update
 ```
 
 Without asking (automation): `STANLER_SKILLS_GROUPS=all` or a list such as `STANLER_SKILLS_GROUPS=planning,video`,
-`STANLER_SKILLS_AGENTS=all` or `claude,codex`, `STANLER_SKILLS_HOOK=smart|always|off`.
+`STANLER_SKILLS_SKIP=hackathon,caveman` to leave single skills out, `STANLER_SKILLS_AGENTS=all` or `claude,codex`,
+`STANLER_SKILLS_HOOK=smart|always|off`.
 
 ### What the script does
 
@@ -277,7 +294,7 @@ That's what groups and modes are for.
 | Switch mode | `stanler-skills mode` (or `mode hackathon`), then start a new agent session |
 | Which skill fits? | ask the agent, or `/ask-stanler` in Claude Code |
 | See what's installed | `stanler-skills --list` |
-| Add / remove groups or agents | `stanler-skills --update` |
+| Add / remove skills or agents | `stanler-skills --update` (Tab opens a group) |
 | Turn the reminder on or off | `stanler-skills --update`, or `hook = off` in `~/.stanler-skills/settings.conf` |
 | Get newer skill versions | `stanler-skills` (pulls the pack with its updated `skills.lock`) |
 | Something broke | run `stanler-skills` again; failed fetches are listed with their error |
@@ -291,6 +308,7 @@ That's what groups and modes are for.
 install.ps1 / install.sh       installers
 skills.lock                    every skill: groups, source repo, pinned commit, path (commit it)
 groups.conf                    the groups, in checklist order
+hints.conf                     one-line hint per skill, shown when a group is open
 modes.conf                     the modes and their groups
 skills/
   ask-stanler/                 the router skill (this repo's own skills live here)
@@ -306,7 +324,7 @@ On your machine:
 ~/.stanler-skills/
   pack/                        this repo (when installed with the one-liner)
   store/<skill>/               the downloaded skills
-  settings.conf                groups, agents, mode, reminder (edit it, then run stanler-skills)
+  settings.conf                your skills, agents, mode, reminder (edit it, then run stanler-skills)
   installed.conf               which commit each stored skill came from
   backups/                     anything the installer had to move out of the way
 ```
@@ -324,7 +342,7 @@ my-skill        competitive-coding  someone/their-repo  0123456789abcdef01234567
 
 For a skill at the root of its repo, the path is `.`, and an optional last column lists what to copy
 (`SKILL.md,scripts,references`) or what to leave out (`!gallery`). Your own skills go in `skills/<name>/` with
-repo `local`. Add a row to `ask-stanler`'s table so the router knows it.
+repo `local`. Add its hint to `hints.conf`, and a row to `ask-stanler`'s table so the router knows it.
 
 ## Credits
 

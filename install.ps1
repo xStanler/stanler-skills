@@ -1,6 +1,6 @@
 # stanler-skills for Windows: a grouped agent skill pack with modes.
 # Fresh machine (PowerShell):
-#   irm https://raw.githubusercontent.com/xStanler/stanler-skills/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/xStanler/stanler-skills/master/install.ps1 | iex
 # Or, from a clone:
 #   .\install.ps1
 #
@@ -17,7 +17,7 @@
 #   stanler-skills --help
 #
 # No questions (scripts, CI):
-#   $env:STANLER_SKILLS_GROUPS = "all" or "planning,video,..."
+#   $env:STANLER_SKILLS_GROUPS = "all" or "planning,video,..."   $env:STANLER_SKILLS_SKIP = "hackathon,caveman"
 #   $env:STANLER_SKILLS_AGENTS = "all" or "claude,codex,cursor,gemini"
 #   $env:STANLER_SKILLS_HOOK   = "smart", "always" or "off"
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest)
@@ -176,6 +176,94 @@ function Select-Many($title, $items) {
 	} finally { [Console]::CursorVisible = $true }
 	$picked = @($items | Where-Object Checked | ForEach-Object Label) -join ", "
 	Close-Prompt $top $rows $title $(if (-not $done) { "cancelled" } elseif ($picked) { $picked } else { "none" })
+	$done
+}
+
+# Groups that expand into their skills. $groups have Id, Label, Hint and Skills (names);
+# $on maps skill name -> checked and is updated in place; $hints maps skill name -> hint.
+# One group is open at a time, so the list fits the screen. $false for Esc / q.
+function Select-Skills($title, $groups, $on, $hints) {
+	Write-Gap
+	$cur = 0; $open = $null; $height = 0
+	$part = [string][char]0x25A3
+	$rowsOf = {
+		foreach ($g in $groups) {
+			[pscustomobject]@{ Group = $g; Skill = $null }
+			if ($open -eq $g.Id) { foreach ($n in $g.Skills) { [pscustomobject]@{ Group = $g; Skill = $n } } }
+		}
+	}
+	$countOn = { param($g) @($g.Skills | Where-Object { $on[$_] }).Count }
+	$draw = {
+		$rows = @(& $rowsOf)
+		Write-Row "$($G.Active)  " Cyan $title White
+		Write-Row "$($G.Bar)  " Cyan "up/down move  space toggle  tab open/close a group  a all/none  enter confirm" DarkGray
+		for ($i = 0; $i -lt $rows.Count; $i++) {
+			$r = $rows[$i]; $here = $i -eq $cur
+			$ptr = if ($here) { "$($G.Ptr) " } else { "  " }
+			if ($r.Skill) {
+				$c = $on[$r.Skill]
+				Write-Row "$($G.Bar)  " Cyan "    $ptr" Cyan `
+					$(if ($c) { "$($G.On) " } else { "$($G.Off) " }) $(if ($c) { "Green" } else { "DarkGray" }) `
+					$r.Skill $(if ($here) { "White" } else { "Gray" }) "  $($hints[$r.Skill])" DarkGray
+			} else {
+				$g = $r.Group; $n = & $countOn $g
+				$mark, $color = if ($n -eq $g.Skills.Count) { $G.On, "Green" } elseif ($n) { $part, "Yellow" } else { $G.Off, "DarkGray" }
+				$arrow = if ($open -eq $g.Id) { "v " } else { "> " }
+				Write-Row "$($G.Bar)  " Cyan $ptr Cyan "$mark " $color "$arrow" DarkGray `
+					$g.Label $(if ($here) { "White" } else { "Gray" }) "  $n/$($g.Skills.Count): $($g.Hint)" DarkGray
+			}
+		}
+		Write-Row $G.End Cyan
+		# Pad to the tallest list drawn so far, so closing a group leaves no stale lines
+		$lines = $rows.Count + 3
+		for ($i = $lines; $i -lt $Script:PickHeight; $i++) { Write-Row "" }
+		$Script:PickHeight = [Math]::Max($Script:PickHeight, $lines)
+		$rows
+	}
+	$Script:PickHeight = 0
+	$rows = & $draw
+	$top = [Console]::CursorTop - $Script:PickHeight
+	$done = $null
+	[Console]::CursorVisible = $false
+	try {
+		while ($null -eq $done) {
+			$r = $rows[$cur]
+			switch ([Console]::ReadKey($true).Key.ToString()) {
+				{ $_ -in "UpArrow", "K" } { $cur = ($cur - 1 + $rows.Count) % $rows.Count }
+				{ $_ -in "DownArrow", "J" } { $cur = ($cur + 1) % $rows.Count }
+				{ $_ -in "Tab", "RightArrow", "LeftArrow", "L", "H" } {
+					$key = $_
+					$wasOpen = $open -eq $r.Group.Id
+					$open = if (($key -in "RightArrow", "L") -or ($key -eq "Tab" -and -not $wasOpen)) { $r.Group.Id } else { $null }
+					# keep the cursor on the group's own row
+					$rows = @(& $rowsOf)
+					for ($i = 0; $i -lt $rows.Count; $i++) { if (-not $rows[$i].Skill -and $rows[$i].Group.Id -eq $r.Group.Id) { $cur = $i } }
+				}
+				"Spacebar" {
+					if ($r.Skill) { $on[$r.Skill] = -not $on[$r.Skill] }
+					else {
+						$all = (& $countOn $r.Group) -lt $r.Group.Skills.Count
+						foreach ($n in $r.Group.Skills) { $on[$n] = $all }
+					}
+				}
+				"A" {
+					$all = @($on.Keys | Where-Object { -not $on[$_] }).Count -gt 0
+					foreach ($k in @($on.Keys)) { $on[$k] = $all }
+				}
+				"Enter" { $done = $true }
+				{ $_ -in "Escape", "Q" } { $done = $false }
+			}
+			[Console]::SetCursorPosition(0, $top)
+			$rows = & $draw
+			$top = [Console]::CursorTop - $Script:PickHeight # the console may have scrolled
+			if ($cur -ge $rows.Count) { $cur = $rows.Count - 1 }
+		}
+	} finally { [Console]::CursorVisible = $true }
+	$picked = @(foreach ($g in $groups) {
+		$n = & $countOn $g
+		if ($n -eq $g.Skills.Count) { $g.Label } elseif ($n) { "$($g.Label) ($n/$($g.Skills.Count))" }
+	}) -join ", "
+	Close-Prompt $top $Script:PickHeight $title $(if (-not $done) { "cancelled" } elseif ($picked) { $picked } else { "none" })
 	$done
 }
 
@@ -415,6 +503,8 @@ function Save-Settings {
 	Write-Lines $SettingsFile @(
 		"# stanler-skills settings. Written by the installer; edit, then run stanler-skills."
 		"groups = $($Script:SelGroups -join ',')"
+		"skills = $($Script:Picked -join ',')"
+		"known = $($Script:Known -join ',')"
 		"seen = $(($Groups | ForEach-Object Id) -join ',')"
 		"agents = $($Script:SelAgents -join ',')"
 		"mode = $Script:Mode"
@@ -460,7 +550,7 @@ function Show-Mode {
 # ---------------------------------------------------------------- mode
 if ($Cmd -eq "mode") {
 	if (-not (Test-Path $SettingsFile)) { throw "stanler-skills isn't installed yet: run it without arguments first" }
-	$Script:SelGroups = Split-List $Settings.groups; $Script:SelAgents = Split-List $Settings.agents
+	$Script:SelGroups = Split-List $Settings.groups; $Script:SelAgents = Split-List $Settings.agents; $Script:Picked = Split-List $Settings.skills; $Script:Known = Split-List $Settings.known
 	$Script:Hook = if ($Settings.hook) { $Settings.hook } else { "smart" }
 	if (-not $ModeArg -and -not $ShowOnly -and (Test-Interactive)) {
 		Write-Intro "stanler-skills: mode"
@@ -535,21 +625,30 @@ Write-Note "Pack: $packState"
 $first = -not (Test-Path $SettingsFile)
 $ask = ($first -or $Cmd -eq "update") -and (Test-Interactive)
 
-# Groups
+# Skills. Saved as the exact skills you ticked ("skills") and every skill you were shown ("known").
+# A skill added to the pack later is on when you use one of its groups ("groups"), off otherwise.
 $saved = Split-List $Settings.groups; $seen = Split-List $Settings.seen
-$items = @()
-foreach ($g in $Groups) {
-	$count = @($Lock | Where-Object { $_.Groups -contains $g.Id }).Count
-	$checked = if ($first) { $true } elseif ($seen -notcontains $g.Id) { $true } else { $saved -contains $g.Id }
-	$items += [pscustomobject]@{ Id = $g.Id; Label = $g.Label; Hint = "$count skills: $($g.Hint)"; Checked = $checked }
+$savedSkills = Split-List $Settings.skills; $known = Split-List $Settings.known
+$envGroups = Split-List $env:STANLER_SKILLS_GROUPS; $envSkip = Split-List $env:STANLER_SKILLS_SKIP
+$on = @{}
+foreach ($s in $Lock | Where-Object { $_.Groups -notcontains "core" }) {
+	$inUse = { param($ids) @($s.Groups | Where-Object { $ids -contains $_ -or $ids -contains "all" }).Count -gt 0 }
+	$on[$s.Name] = if ($envGroups.Count) { (& $inUse $envGroups) -and ($envSkip -notcontains $s.Name) }
+		elseif ($first) { $true }
+		elseif ($known -contains $s.Name) { $savedSkills -contains $s.Name }
+		else { (& $inUse $saved) -or @($s.Groups | Where-Object { $seen -notcontains $_ }).Count -gt 0 }
 }
-if ($env:STANLER_SKILLS_GROUPS) {
-	$want = Split-List $env:STANLER_SKILLS_GROUPS
-	foreach ($it in $items) { $it.Checked = ($want -contains "all") -or ($want -contains $it.Id) }
-} elseif ($ask) {
-	if (-not (Select-Many "Which skill groups do you want?" $items)) { Write-Outro "Cancelled, nothing changed"; return }
+if ($ask -and -not $envGroups.Count) {
+	$hints = @{}; foreach ($h in Read-Table (Join-Path $PackDir "hints.conf") Name, Hint) { $hints[$h.Name] = $h.Hint }
+	$tree = @(foreach ($g in $Groups) {
+		[pscustomobject]@{ Id = $g.Id; Label = $g.Label; Hint = $g.Hint; Skills = @($Lock | Where-Object { $_.Groups -contains $g.Id } | ForEach-Object Name) }
+	})
+	if (-not (Select-Skills "Which skills do you want?" $tree $on $hints)) { Write-Outro "Cancelled, nothing changed"; return }
 }
-$SelGroups = @($items | Where-Object Checked | ForEach-Object Id)
+# A group is in use when it has a ticked skill of its own (shared ones like prototype don't count)
+$SelGroups = @($Groups | Where-Object { $g = $_.Id; @($Lock | Where-Object { $_.Groups.Count -eq 1 -and $_.Groups -contains $g -and $on[$_.Name] }).Count } | ForEach-Object Id)
+$Script:Picked = @($Lock | Where-Object { $on[$_.Name] } | ForEach-Object Name)
+$Script:Known = @($Lock | Where-Object { $_.Groups -notcontains "core" } | ForEach-Object Name)
 
 # Agents
 $savedAgents = Split-List $Settings.agents
@@ -579,8 +678,8 @@ if ($ask -and -not $env:STANLER_SKILLS_HOOK -and $SelAgents -contains "claude") 
 	$Hook = $hooks[$c]
 }
 
-# Skills: core + every skill in a chosen group
-$wanted = @($Lock | Where-Object { $s = $_; $s.Groups -contains "core" -or @($s.Groups | Where-Object { $SelGroups -contains $_ }).Count })
+# Skills: core + every ticked skill
+$wanted = @($Lock | Where-Object { $_.Groups -contains "core" -or $on[$_.Name] })
 Step "Fetching $($wanted.Count) skills"
 New-Item -ItemType Directory -Force $StoreDir, $CacheDir | Out-Null
 $local = @($wanted | Where-Object Repo -eq "local")
