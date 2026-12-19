@@ -154,10 +154,9 @@ ${index ? `<link rel="canonical" href="${url}">` : `<meta name="robots" content=
 <link rel="alternate" type="application/json" href="${BASE}skills.json" title="All skills as JSON">
 <link rel="preload" href="${BASE}assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${asset("style.css")}">
-<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}document.documentElement.classList.add("js");try{if(sessionStorage.getItem("dive")&&!matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.classList.add("arriving");setTimeout(function(){document.documentElement.classList.remove("arriving")},3000)}}catch(e){}</script>
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}document.documentElement.classList.add("js")</script>
 <script src="${asset("terrain.js")}" defer></script>
 <script src="${asset("site.js")}" defer></script>
-<script src="${asset("dive.js")}" defer></script>
 ${graph.length ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c")}</script>` : ""}
 </head>
 <body>
