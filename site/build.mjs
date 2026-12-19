@@ -157,6 +157,7 @@ ${index ? `<link rel="canonical" href="${url}">` : `<meta name="robots" content=
 <script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}document.documentElement.classList.add("js")</script>
 <script src="${asset("terrain.js")}" defer></script>
 <script src="${asset("site.js")}" defer></script>
+<script src="${asset("dive.js")}" defer></script>
 ${graph.length ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c")}</script>` : ""}
 </head>
 <body>

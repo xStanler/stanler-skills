@@ -1,7 +1,7 @@
 // Draws a contour map on the canvas of .panel. The land is carved around every [data-carve] text.
 // Dark theme: white contour lines on black. Light theme: white paper layers around a black canyon.
-const terrain = (() => {
-  const panel = document.querySelector(".panel"), canvas = panel.querySelector("canvas"), ctx = canvas.getContext("2d");
+function terrain(panel) {
+  const canvas = panel.querySelector("canvas"), ctx = canvas.getContext("2d");
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const G = 6; // grid cell, px
   const clamp = (t) => Math.min(1, Math.max(0, t)), ease = (t) => t * t * (3 - 2 * t);
@@ -123,6 +123,7 @@ const terrain = (() => {
         animate(1200, (t) => draw(1 - (1 - t) ** 3));
         new ResizeObserver(() => {
           const b = panel.getBoundingClientRect();
+          if (!b.width) return; // swapped out of the page
           if (Math.round(b.width) === map.W && Math.round(b.height) === map.H) return;
           run++; survey(); draw();
         }).observe(panel);
@@ -134,4 +135,4 @@ const terrain = (() => {
       if (map) animate(600, (t) => draw(1, (at) => { const v = ease(clamp(t * 1.8 - at * 0.8)); return dark ? v : 1 - v; }));
     },
   };
-})();
+}

@@ -200,5 +200,9 @@ footer p + p { margin-top: .4rem; }
   .skills tbody th:first-child { width: auto; }
   .vars tbody th { white-space: normal; overflow-wrap: anywhere; }
 }
+/* Diving into a group (dive.js) */
+.veil { position: fixed; inset: 0; z-index: 10; overflow: hidden; }
+.veil canvas { position: absolute; max-width: none; will-change: transform, opacity; }
+.veil p { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(80vw, 34rem); max-width: none; opacity: 0; color: #fff; text-align: center; font-weight: 900; font-stretch: 112%; font-size: clamp(1.8rem, 1rem + 3.6vw, 3.6rem); line-height: 1; letter-spacing: -.02em; text-transform: uppercase; }
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

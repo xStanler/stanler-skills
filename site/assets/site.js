@@ -11,9 +11,9 @@ themeBtn.addEventListener("click", () => {
   document.documentElement.dataset.theme = to;
   try { localStorage.setItem("theme", to); } catch {}
   label();
-  terrain.theme(isDark());
+  lands.forEach((l) => l.theme(isDark()));
 });
-sysDark.addEventListener("change", () => { label(); terrain.theme(isDark()); });
+sysDark.addEventListener("change", () => { label(); lands.forEach((l) => l.theme(isDark())); });
 
 // ---------- install command for this system
 const win = /Win/i.test(navigator.userAgentData?.platform || navigator.platform || "");
@@ -36,7 +36,8 @@ $$(".copy").forEach((b) => {
   });
 });
 
-terrain.start(isDark());
+// one contour map per page shown (dive.js can add the skills page without a reload)
+const lands = [];
 
 // ---------- mode map
 $$("[data-mode]").forEach((b) => b.addEventListener("click", () => {
@@ -50,13 +51,19 @@ $$("[data-mode]").forEach((b) => b.addEventListener("click", () => {
   $(".modeout code").textContent = `stanler-skills mode ${b.dataset.mode}`;
 }));
 
-// ---------- skill filter
-const q = $("#q");
-if (q) {
-  $(".filter").hidden = false;
+// ---------- what each page's <main> needs when it appears
+function mount(root) {
+  const land = terrain($(".panel", root));
+  land.start(isDark());
+  lands.push(land);
+
+  // skill filter
+  const q = $("#q", root);
+  if (!q) return;
+  $(".filter", root).hidden = false;
   q.addEventListener("input", () => {
     const words = q.value.toLowerCase().split(/\s+/).filter(Boolean), hits = new Set();
-    $$(".catalog section").forEach((s) => {
+    $$(".catalog section", root).forEach((s) => {
       const head = $("h2", s).textContent.toLowerCase();
       let any = false;
       $$("[data-skill]", s).forEach((r) => {
@@ -66,6 +73,7 @@ if (q) {
       });
       s.hidden = !any;
     });
-    $("#found").textContent = !words.length ? "" : hits.size ? `${hits.size} ${hits.size === 1 ? "skill" : "skills"}` : "No skill matches. Try a broader word, such as video or review.";
+    $("#found", root).textContent = !words.length ? "" : hits.size ? `${hits.size} ${hits.size === 1 ? "skill" : "skills"}` : "No skill matches. Try a broader word, such as video or review.";
   });
 }
+mount($("#main"));
