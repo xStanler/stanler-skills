@@ -3,6 +3,7 @@
 My agent skill pack. It installs itself, with the same result on **Windows, macOS and Linux**:
 one command on a fresh machine, then start your agent.
 
+- **Website**: [xstanler.github.io/stanler-skills](https://xstanler.github.io/stanler-skills/), every skill and guide
 - **Agents**: Claude Code, Codex CLI, Cursor and Gemini CLI, any of them
 - **Skills**: 48 picked skills in 9 groups. The installer lets you [pick which groups you want](#choosing-skills)
 - **Modes**: [switch which skills agents see](#modes), so hackathon work doesn't pull in slow planning skills
