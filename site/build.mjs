@@ -58,6 +58,7 @@ const sources = new Set(skills.filter((s) => s.commit).map((s) => s.repo)).size;
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 cpSync(join(ROOT, "site/assets"), join(OUT, "assets"), { recursive: true });
+cpSync(join(ROOT, "site/root"), OUT, { recursive: true }); // files that must sit at the top, such as Google's verification
 const asset = (f) => `${BASE}assets/${f}?v=${createHash("sha1").update(readFileSync(join(ROOT, "site/assets", f))).digest("hex").slice(0, 8)}`;
 
 // ---------- pieces
