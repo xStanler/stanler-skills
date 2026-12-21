@@ -108,7 +108,7 @@ html:not(.js) .modebar { display: none; }
 .hill.under b { font-weight: 400; }
 #hill-planning { --x: 12%; --y: 24%; } #hill-project-coding { --x: 36%; --y: 27%; } #hill-competitive-coding { --x: 64%; --y: 30%; }
 #hill-git-workflow { --x: 89%; --y: 18%; } #hill-video { --x: 19%; --y: 71%; } #hill-ui-ux { --x: 46%; --y: 78%; }
-#hill-research { --x: 64%; --y: 79%; } #hill-agent-tooling { --x: 91%; --y: 52%; } #hill-general { --x: 84%; --y: 82%; }
+#hill-research { --x: 64%; --y: 79%; } #hill-agent-tooling { --x: 91%; --y: 52%; } #hill-general { --x: 84%; --y: 82%; } #hill-memory { --x: 79%; --y: 52%; }
 .modeout { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 2rem; margin-top: 1.2rem; }
 .modeout p { font-size: 1.15rem; }
 .modeout .cmd { flex: 0 1 27rem; }
@@ -184,12 +184,12 @@ footer p + p { margin-top: .4rem; }
   .strip .wide { flex: 1 1 100%; }
   .film { flex-wrap: wrap; justify-content: flex-start; gap: .45rem; }
   .film i { width: .7rem; }
-  .map { height: 45rem; }
+  .map { height: 66rem; }
   .hill { --k: .66; }
-  .hill span { font-size: .95rem; }
-  #hill-planning { --x: 22%; --y: 11%; } #hill-project-coding { --x: 70%; --y: 16%; } #hill-competitive-coding { --x: 29%; --y: 39%; }
-  #hill-git-workflow { --x: 80%; --y: 42%; } #hill-video { --x: 66%; --y: 67%; } #hill-ui-ux { --x: 17%; --y: 64%; }
-  #hill-research { --x: 24%; --y: 81%; } #hill-agent-tooling { --x: 30%; --y: 93%; } #hill-general { --x: 76%; --y: 92%; }
+  .hill span { font-size: .95rem; white-space: normal; max-width: 6.5rem; text-wrap: balance; }
+  #hill-planning { --x: 24%; --y: 8%; } #hill-project-coding { --x: 72%; --y: 9%; } #hill-competitive-coding { --x: 28%; --y: 31%; }
+  #hill-git-workflow { --x: 78%; --y: 30%; } #hill-ui-ux { --x: 20%; --y: 52%; } #hill-memory { --x: 72%; --y: 50%; }
+  #hill-video { --x: 64%; --y: 72%; } #hill-research { --x: 16%; --y: 68%; } #hill-agent-tooling { --x: 24%; --y: 89%; } #hill-general { --x: 66%; --y: 92%; }
   .groups > div, .faq > div, .pick > div { grid-template-columns: 1fr; }
   .steps { grid-template-columns: 1fr; }
   .modeout .cmd { flex: 1 1 100%; }

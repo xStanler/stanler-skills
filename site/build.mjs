@@ -122,6 +122,7 @@ const faq = [
   ["Do more skills cost more tokens?", "Yes. Each visible skill adds its name and description to every session. That is the main reason for groups and modes: hidden skills cost nothing."],
   ["Who wrote the skills?", `Their original authors, in ${sources} public repositories. The installer downloads each skill from its author’s repository, and it keeps its own license. Only the \`ask-stanler\` router comes from this project.`],
   ["Is it safe to install skills from other people?", "Skills are instructions and scripts your agent may follow, so treat them like any other dependency. Every source link on the skills page opens the exact commit you would get, and nothing changes on your machine until you run `stanler-skills` again."],
+  ["Does it install anything besides skills?", "Only if you choose the Memory group. Its skills give your agents long-term notes in a folder of plain Markdown files, and ticking them installs Obsidian (with winget, brew or flatpak) so you can read the notes, and sets up that folder. Everything else is just skills. Untick the group, or set `STANLER_SKILLS_OBSIDIAN=off`, to skip Obsidian."],
   ["How do I remove it?", "Run `stanler-skills --uninstall`. It asks what to remove, leaves your own skills and notes alone, and keeps the backups it made."],
 ];
 
@@ -292,7 +293,8 @@ guide({
 <h2 id="existing">If you already have skills</h2><p>Only folders with the same name as a skill in the pack are touched. A link is replaced. A real folder is moved to <code>~/.stanler-skills/backups</code>. Your own text in the rules files stays.</p>
 <h2 id="commands">Commands</h2><div class="scroll"><table><thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead><tbody>${commands.map(([c, d]) => `<tr><th scope="row"><code>${esc(c)}</code></th><td>${d}</td></tr>`).join("")}</tbody></table></div>
 <h2 id="automation">Installing without questions</h2><p>For scripts, and for AI agents setting this up for someone. Set the choices as environment variables and the checklists are skipped.</p><h3>macOS / Linux</h3>${cmd(autoSh)}<h3>Windows (PowerShell)</h3>${cmd(autoPs)}
-<div class="scroll"><table class="vars"><thead><tr><th scope="col">Variable</th><th scope="col">Values</th></tr></thead><tbody><tr><th scope="row"><code>STANLER_SKILLS_GROUPS</code></th><td><code>all</code>, or a list of ${groups.map((g) => `<code>${g.id}</code>`).join(", ")}</td></tr><tr><th scope="row"><code>STANLER_SKILLS_SKIP</code></th><td>Skills to leave out, such as <code>hackathon,caveman</code></td></tr><tr><th scope="row"><code>STANLER_SKILLS_AGENTS</code></th><td><code>all</code>, or a list of ${agents.map((a) => `<code>${a[1]}</code>`).join(", ")}</td></tr><tr><th scope="row"><code>STANLER_SKILLS_HOOK</code></th><td><code>smart</code>, <code>always</code> or <code>off</code>: the Claude Code reminder</td></tr></tbody></table></div>
+<div class="scroll"><table class="vars"><thead><tr><th scope="col">Variable</th><th scope="col">Values</th></tr></thead><tbody><tr><th scope="row"><code>STANLER_SKILLS_GROUPS</code></th><td><code>all</code>, or a list of ${groups.map((g) => `<code>${g.id}</code>`).join(", ")}</td></tr><tr><th scope="row"><code>STANLER_SKILLS_SKIP</code></th><td>Skills to leave out, such as <code>hackathon,caveman</code></td></tr><tr><th scope="row"><code>STANLER_SKILLS_AGENTS</code></th><td><code>all</code>, or a list of ${agents.map((a) => `<code>${a[1]}</code>`).join(", ")}</td></tr><tr><th scope="row"><code>STANLER_SKILLS_HOOK</code></th><td><code>smart</code>, <code>always</code> or <code>off</code>: the Claude Code reminder</td></tr><tr><th scope="row"><code>STANLER_SKILLS_VAULT</code></th><td>Folder for the memory vault, default <code>~/Vault</code></td></tr><tr><th scope="row"><code>STANLER_SKILLS_OBSIDIAN</code></th><td><code>off</code> to skip installing Obsidian</td></tr></tbody></table></div>
+<h2 id="memory">The Memory group installs Obsidian</h2><p>The four <code>vault-</code> skills give every agent long-term notes across sessions and projects, kept as plain Markdown. If you tick any of them, the installer also installs Obsidian, copies a starting vault into the folder you choose without overwriting your notes, adds a Claude Code hook that prints the project’s notes at the start of a session, and adds a short rule to each selected agent’s rules file. It needs Node.js. Unticking the skills removes the hook and the rules; your notes and Obsidian stay.</p>
 <h2 id="uninstall">Uninstalling</h2><p>It asks what to remove and keeps your backups.</p>${cmd("stanler-skills --uninstall")}`,
 });
 
@@ -322,8 +324,9 @@ ${autoPs}
 - STANLER_SKILLS_SKIP: skills to leave out
 - STANLER_SKILLS_AGENTS: \`all\` or a list of ${agents.map((a) => a[1]).join(", ")}
 - STANLER_SKILLS_HOOK: \`smart\`, \`always\` or \`off\`
+- STANLER_SKILLS_VAULT: folder for the memory vault (default ~/Vault); STANLER_SKILLS_OBSIDIAN: \`off\` to skip installing Obsidian. Only used when the memory group is chosen, which installs Obsidian.
 
-Needs git. Skills load in new agent sessions.
+Needs git (and Node.js for the memory group). Skills load in new agent sessions.
 
 ## Commands
 

@@ -5,7 +5,7 @@ one command on a fresh machine, then start your agent.
 
 - **Website**: [xstanler.github.io/stanler-skills](https://xstanler.github.io/stanler-skills/), every skill and guide
 - **Agents**: Claude Code, Codex CLI, Cursor and Gemini CLI, any of them
-- **Skills**: 48 picked skills in 9 groups. The installer lets you [pick which groups you want](#choosing-skills)
+- **Skills**: 52 picked skills in 10 groups. The installer lets you [pick which groups you want](#choosing-skills)
 - **Modes**: [switch which skills agents see](#modes), so hackathon work doesn't pull in slow planning skills
   and project work doesn't get hackathon shortcuts: `stanler-skills mode hackathon`
 - **Pinned**: every skill comes from its author's repo at an exact commit in `skills.lock`, like `lazy-lock.json`.
@@ -84,7 +84,7 @@ stanler-skills --update
 
 Without asking (automation): `STANLER_SKILLS_GROUPS=all` or a list such as `STANLER_SKILLS_GROUPS=planning,video`,
 `STANLER_SKILLS_SKIP=hackathon,caveman` to leave single skills out, `STANLER_SKILLS_AGENTS=all` or `claude,codex`,
-`STANLER_SKILLS_HOOK=smart|always|off`.
+`STANLER_SKILLS_HOOK=smart|always|off`, and for the [memory group](#memory-shared-obsidian-vault) `STANLER_SKILLS_VAULT=<folder>` and `STANLER_SKILLS_OBSIDIAN=off`.
 
 ### What the script does
 
@@ -156,10 +156,10 @@ applies to new agent sessions.
 | Mode | Groups | For |
 |---|---|---|
 | `all` | everything installed | the default |
-| `project` | planning, project coding, git & workflow, UI/UX, research, agent tooling, general | careful work on a real project |
-| `hackathon` | competitive coding, UI/UX, research, general | fast: no interviews, no TDD ceremony |
-| `planning` | planning, research, general | think it through before any code |
-| `video` | video & audio, UI/UX, research, general | making videos and audio |
+| `project` | planning, project coding, git & workflow, UI/UX, research, agent tooling, general, memory | careful work on a real project |
+| `hackathon` | competitive coding, UI/UX, research, general, memory | fast: no interviews, no TDD ceremony |
+| `planning` | planning, research, general, memory | think it through before any code |
+| `video` | video & audio, UI/UX, research, general, memory | making videos and audio |
 
 `ask-stanler` is visible in every mode. A skill in several groups (like `prototype` or `caveman`) is visible when any
 of its groups is. Modes live in [`modes.conf`](modes.conf): change them or add your own.
@@ -330,6 +330,8 @@ rules/skills-rule.md           the rule block added to CLAUDE.md / AGENTS.md / G
 claude-plugin/                 the reminder hook, as a Claude Code plugin
 .claude-plugin/marketplace.json   lets Claude Code install that plugin from this repo
 scripts/bump.sh                moves skills.lock to the latest commits
+scripts/setup-vault.mjs        sets up (or removes) the memory vault, called by the installers
+vault-template/                the starting vault the memory group copies to your machine
 ```
 
 On your machine:
