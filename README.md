@@ -263,6 +263,19 @@ If an agent needs a skill from another mode, it tells you and suggests the switc
 | `writing-for-agents` | how to write skills, AGENTS.md and CLAUDE.md | mattpocock/skills |
 | `find-skills` | finds and installs a skill when you ask "is there a skill for X" | [vercel-labs/skills](https://github.com/vercel-labs/skills) |
 
+### Memory (shared Obsidian vault)
+
+Gives every agent long-term memory across sessions and projects: a vault of plain Markdown that agents read and write, and that you browse in Obsidian. **Ticking any of these installs Obsidian** (winget on Windows, brew cask on macOS, flatpak on Linux) and sets the vault up.
+
+| Skill | What it does |
+|---|---|
+| `vault-recall` | read the vault before working: decisions, lessons, project status |
+| `vault-save` | save decisions, lessons, preferences and session logs |
+| `vault-init-project` | register a repo so later sessions find its notes by working directory |
+| `vault-curate` | file the inbox, merge duplicates, fix links, flag stale notes |
+
+What the installer does for this group: asks for the vault folder (default `~/Vault`; `STANLER_SKILLS_VAULT`), copies `vault-template/` into it without overwriting your notes, adds it to Obsidian's vault list, adds a Claude Code SessionStart hook that prints the project's context, and writes a short "Agent memory vault" block into the rules file of each selected agent (CLAUDE.md, AGENTS.md, GEMINI.md). `STANLER_SKILLS_OBSIDIAN=off` skips installing Obsidian; `STANLER_SKILLS_OBSIDIAN_DIR` sets where winget puts it. Unticking the skills removes the hook and blocks; the vault and Obsidian stay. Needs Node.js.
+
 ### General purpose
 
 | Skill | What it is | From |

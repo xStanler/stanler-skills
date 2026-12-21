@@ -20,6 +20,8 @@
 #   $env:STANLER_SKILLS_GROUPS = "all" or "planning,video,..."   $env:STANLER_SKILLS_SKIP = "hackathon,caveman"
 #   $env:STANLER_SKILLS_AGENTS = "all" or "claude,codex,cursor,gemini"
 #   $env:STANLER_SKILLS_HOOK   = "smart", "always" or "off"
+#   $env:STANLER_SKILLS_VAULT  = folder of the memory vault (default ~\Vault)   $env:STANLER_SKILLS_OBSIDIAN = "off" to skip installing Obsidian
+#   $env:STANLER_SKILLS_OBSIDIAN_DIR = install folder for Obsidian (winget --location)
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest)
 
 $ErrorActionPreference = "Stop"
@@ -389,6 +391,41 @@ function Set-RuleBlock($file, [bool]$on) {
 	}
 }
 
+# Memory group: install Obsidian, scaffold the vault, wire the SessionStart hook and rule blocks
+function Install-Obsidian {
+	if ($env:STANLER_SKILLS_OBSIDIAN -eq "off") { Write-Note "Obsidian: skipped (STANLER_SKILLS_OBSIDIAN=off)"; return }
+	if ((Get-Command obsidian -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $env:LOCALAPPDATA "Programs\Obsidian\Obsidian.exe"))) { Write-Note "Obsidian: already installed"; return }
+	if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { Add-Note "Obsidian isn't installed and winget is missing: get it from https://obsidian.md/download"; return }
+	winget list --id Obsidian.Obsidian --exact --accept-source-agreements | Out-Null
+	if ($LASTEXITCODE -eq 0) { Write-Note "Obsidian: already installed"; return }
+	$wa = @("install", "Obsidian.Obsidian", "--exact", "--silent", "--accept-package-agreements", "--accept-source-agreements")
+	if ($env:STANLER_SKILLS_OBSIDIAN_DIR) { $wa += @("--location", $env:STANLER_SKILLS_OBSIDIAN_DIR) }
+	Write-Note "Installing Obsidian with winget"
+	& winget @wa | Out-Null
+	if ($LASTEXITCODE -ne 0) { Add-Note "Obsidian install failed (winget exit $LASTEXITCODE): install it from https://obsidian.md/download" }
+	else { Write-Note "Obsidian: installed" }
+}
+function Set-Vault([bool]$on) {
+	if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Add-Note "node not found: skipped the memory vault setup (winget install OpenJS.NodeJS.LTS, then run stanler-skills)"; return }
+	$script = Join-Path $PackDir "scripts\setup-vault.mjs"
+	$settings = Join-Path (Resolve-Home "~\.claude") "settings.json"
+	$sel = if ($on) { $Script:SelAgents } else { @() }
+	$keep = @($Agents | Where-Object { $_.Rules -and $sel -contains $_.Id } | ForEach-Object { Resolve-Home $_.Rules })
+	$drop = @($Agents | Where-Object { $_.Rules -and $sel -notcontains $_.Id } | ForEach-Object { Resolve-Home $_.Rules })
+	if ($on) {
+		$a = @($script, "--vault", $VaultDir)
+		if ($keep.Count) { $a += @("--rules", ($keep -join ",")) }
+		if ($sel -contains "claude") { $a += @("--claude-settings", $settings) }
+		foreach ($l in (& node @a 2>&1)) { Write-Note "$l" }
+	}
+	if ($drop.Count -or -not $on) {
+		$a = @($script, "--remove", "--vault", $VaultDir, "--rules", ($drop -join ","))
+		if (-not ($on -and $sel -contains "claude")) { $a += @("--claude-settings", $settings) }
+		$out = & node @a 2>&1
+		if (-not $on) { foreach ($l in $out) { Write-Note "$l" } }
+	}
+}
+
 function Test-Claude { [bool](Get-Command claude -ErrorAction SilentlyContinue) }
 function Invoke-Claude {
 	$old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
@@ -498,6 +535,7 @@ $Lock = @(Read-Lock (Join-Path $PackDir "skills.lock"))
 $Settings = Read-Conf $SettingsFile
 $Installed = Read-Conf $InstalledFile # name = commit
 $Mode = if ($Settings.mode) { $Settings.mode } else { "all" }
+$VaultDir = if ($env:STANLER_SKILLS_VAULT) { Resolve-Home $env:STANLER_SKILLS_VAULT } elseif ($Settings.vault) { $Settings.vault } else { Join-Path $env:USERPROFILE "Vault" }
 
 function Save-Settings {
 	Write-Lines $SettingsFile @(
@@ -509,6 +547,7 @@ function Save-Settings {
 		"agents = $($Script:SelAgents -join ',')"
 		"mode = $Script:Mode"
 		"hook = $Script:Hook"
+		"vault = $(if ($Script:UseVault -or $Settings.vault) { $Script:VaultDir })"
 	)
 }
 function Save-Installed {
@@ -588,6 +627,7 @@ if ($Cmd -eq "list") {
 if ($Cmd -eq "uninstall") {
 	Write-Intro "stanler-skills: uninstall"
 	$items = @(
+		[pscustomobject]@{ Key = "vault"; Label = "Memory vault wiring"; Hint = "SessionStart hook + vault block in rules files (the vault and Obsidian stay)"; Checked = $true }
 		[pscustomobject]@{ Key = "links"; Label = "Skill links"; Hint = "in every agent's skills folder"; Checked = $true }
 		[pscustomobject]@{ Key = "rules"; Label = "Skills rule"; Hint = "the stanler-skills block in CLAUDE.md / AGENTS.md / GEMINI.md"; Checked = $true }
 		[pscustomobject]@{ Key = "hook"; Label = "Reminder hook"; Hint = "Claude Code plugin stanler-skills"; Checked = $true }
@@ -596,6 +636,7 @@ if ($Cmd -eq "uninstall") {
 	)
 	if (Test-Interactive) { if (-not (Select-Many "Remove what?" $items)) { Write-Outro "Nothing removed"; return } }
 	$on = @{}; foreach ($it in $items) { $on[$it.Key] = $it.Checked }
+	if ($on.vault) { Set-Vault $false; Step "Memory vault wiring removed" }
 	if ($on.links) {
 		foreach ($a in $Agents) {
 			$dir = Resolve-Home $a.Skills
@@ -727,6 +768,18 @@ if ($SelAgents -contains "claude") {
 	Step "Reminder hook: $Hook"
 	Set-ClaudeHook ($Hook -ne "off")
 } else { Set-ClaudeHook $false }
+
+$Script:VaultDir = $VaultDir
+$Script:UseVault = @($Lock | Where-Object { $_.Groups -contains "memory" -and $Script:Picked -contains $_.Name }).Count -gt 0
+if ($Script:UseVault) {
+	if ($ask -and -not $env:STANLER_SKILLS_VAULT -and -not $Settings.vault) {
+		$r = Read-Host "$($G.Bar)  Memory vault folder [$VaultDir]"
+		if ($r -and $r.Trim()) { $VaultDir = Resolve-Home $r.Trim(); $Script:VaultDir = $VaultDir }
+	}
+	Step "Memory vault: $VaultDir"
+	Install-Obsidian
+	Set-Vault $true
+} elseif ($Settings.vault) { Set-Vault $false }
 
 Install-Launcher
 Save-Settings

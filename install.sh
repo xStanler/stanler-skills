@@ -21,6 +21,7 @@
 #   STANLER_SKILLS_GROUPS=all or planning,video,...   STANLER_SKILLS_SKIP=hackathon,caveman
 #   STANLER_SKILLS_AGENTS=all or claude,codex,cursor,gemini
 #   STANLER_SKILLS_HOOK=smart, always or off
+#   STANLER_SKILLS_VAULT=folder of the memory vault (default ~/Vault)   STANLER_SKILLS_OBSIDIAN=off to skip installing Obsidian
 
 set -euo pipefail
 
@@ -357,6 +358,7 @@ save_settings() {
 		echo "agents = $SEL_AGENTS"
 		echo "mode = $MODE"
 		echo "hook = $HOOK"
+		echo "vault = $([[ -n "$USE_VAULT" || -n "$SAVED_VAULT" ]] && echo "$VAULT_DIR")"
 	} >"$SETTINGS_FILE"
 }
 
@@ -448,6 +450,59 @@ set_claude_hook() { # on(1/0)
 	fi
 }
 
+# Memory group: install Obsidian, scaffold the vault, wire the SessionStart hook and rule blocks
+native() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; } # Git Bash: node wants C:/ paths
+install_obsidian() {
+	if [[ "${STANLER_SKILLS_OBSIDIAN:-}" == off ]]; then note "Obsidian: skipped (STANLER_SKILLS_OBSIDIAN=off)"; return 0; fi
+	command -v obsidian >/dev/null 2>&1 && { note "Obsidian: already installed"; return 0; }
+	case "$(uname -s)" in
+		Darwin)
+			[[ -d /Applications/Obsidian.app || -d "$HOME/Applications/Obsidian.app" ]] && { note "Obsidian: already installed"; return 0; }
+			if command -v brew >/dev/null 2>&1; then
+				note "Installing Obsidian with brew"
+				brew install --cask obsidian >/dev/null 2>&1 && note "Obsidian: installed" || add_note "Obsidian install failed: get it from https://obsidian.md/download"
+			else add_note "Obsidian isn't installed and brew is missing: get it from https://obsidian.md/download"; fi ;;
+		MINGW* | MSYS* | CYGWIN*)
+			[[ -n "${LOCALAPPDATA:-}" && -f "$(cygpath -u "$LOCALAPPDATA")/Programs/Obsidian/Obsidian.exe" ]] && { note "Obsidian: already installed"; return 0; }
+			if command -v winget >/dev/null 2>&1; then
+				winget list --id Obsidian.Obsidian --exact --accept-source-agreements >/dev/null 2>&1 && { note "Obsidian: already installed"; return 0; }
+				local wa=(install Obsidian.Obsidian --exact --silent --accept-package-agreements --accept-source-agreements)
+				[[ -n "${STANLER_SKILLS_OBSIDIAN_DIR:-}" ]] && wa+=(--location "$STANLER_SKILLS_OBSIDIAN_DIR")
+				note "Installing Obsidian with winget"
+				winget "${wa[@]}" >/dev/null 2>&1 && note "Obsidian: installed" || add_note "Obsidian install failed: get it from https://obsidian.md/download"
+			else add_note "Obsidian isn't installed and winget is missing: get it from https://obsidian.md/download"; fi ;;
+		*)
+			if command -v flatpak >/dev/null 2>&1; then
+				flatpak info md.obsidian.Obsidian >/dev/null 2>&1 && { note "Obsidian: already installed"; return 0; }
+				note "Installing Obsidian with flatpak"
+				flatpak install -y --noninteractive flathub md.obsidian.Obsidian >/dev/null 2>&1 && note "Obsidian: installed" || add_note "Obsidian install failed: get it from https://obsidian.md/download"
+			else add_note "Obsidian isn't installed: get it from https://obsidian.md/download (or install flatpak and run stanler-skills again)"; fi ;;
+	esac
+}
+set_vault() { # on(1/0)
+	if ! command -v node >/dev/null 2>&1; then add_note "node not found: skipped the memory vault setup (install Node.js, then run stanler-skills)"; return 0; fi
+	local script keep="" drop="" a out settings sel="$SEL_AGENTS" claude_on=0
+	[[ "$1" == 1 ]] || sel=""
+	has "$sel" claude && claude_on=1
+	script="$(native "$PACK_DIR/scripts/setup-vault.mjs")"; settings="$(native "$HOME/.claude/settings.json")"
+	for a in "${!A_ID[@]}"; do
+		[[ -n "${A_RULES[a]}" ]] || continue
+		if has "$sel" "${A_ID[a]}"; then keep+="${keep:+,}$(native "${A_RULES[a]}")"; else drop+="${drop:+,}$(native "${A_RULES[a]}")"; fi
+	done
+	if [[ "$1" == 1 ]]; then
+		local args=("$script" --vault "$(native "$VAULT_DIR")")
+		[[ -n "$keep" ]] && args+=(--rules "$keep")
+		((claude_on)) && args+=(--claude-settings "$settings")
+		node "${args[@]}" 2>&1 | while IFS= read -r l; do note "$l"; done
+	fi
+	if [[ -n "$drop" || "$1" != 1 ]]; then
+		local args=("$script" --remove --vault "$(native "$VAULT_DIR")" --rules "$drop")
+		((claude_on)) || args+=(--claude-settings "$settings")
+		out="$(node "${args[@]}" 2>&1)" || true
+		[[ "$1" == 1 ]] || while IFS= read -r l; do note "$l"; done <<<"$out"
+	fi
+}
+
 # ---------------------------------------------------------------- fetching
 # One shallow, blob-less, sparse checkout per source repo at the pinned commit.
 fetch_repo() { # repo commit lock-index...
@@ -522,6 +577,9 @@ SEL_AGENTS="$(conf_get "$SETTINGS_FILE" agents)"
 PICKED="$(conf_get "$SETTINGS_FILE" skills)"
 KNOWN="$(conf_get "$SETTINGS_FILE" known)"
 HOOK="$(conf_get "$SETTINGS_FILE" hook)"; HOOK="${HOOK:-smart}"
+SAVED_VAULT="$(conf_get "$SETTINGS_FILE" vault)"
+VAULT_DIR="${STANLER_SKILLS_VAULT:-${SAVED_VAULT:-$HOME/Vault}}"; VAULT_DIR="${VAULT_DIR/#\~/$HOME}"
+USE_VAULT=""
 
 # Link visible skills into each selected agent's folder; unlink everything else of ours
 sync_links() {
@@ -602,12 +660,14 @@ fi
 # ---------------------------------------------------------------- uninstall
 if [[ "$CMD" == uninstall ]]; then
 	intro "stanler-skills: uninstall"
-	KEYS=(links rules hook command data)
-	LABELS=("Skill links" "Skills rule" "Reminder hook" "stanler-skills command" "Downloaded skills and settings")
+	KEYS=(links rules hook command data vault)
+	LABELS=("Skill links" "Skills rule" "Reminder hook" "stanler-skills command" "Downloaded skills and settings" "Memory vault wiring")
 	HINTS=("in every agent's skills folder" "the stanler-skills block in CLAUDE.md / AGENTS.md / GEMINI.md"
-		"Claude Code plugin stanler-skills" "~/.local/bin/stanler-skills" "$STATE_DIR (backups kept)")
-	CHECKED=(1 1 1 1 1)
+		"Claude Code plugin stanler-skills" "~/.local/bin/stanler-skills" "$STATE_DIR (backups kept)"
+		"SessionStart hook + vault block in rules files (the vault and Obsidian stay)")
+	CHECKED=(1 1 1 1 1 1)
 	if has_tty; then select_many "Remove what?" || { outro "Nothing removed"; exit 0; }; fi
+	[[ ${CHECKED[5]} == 1 ]] && { set_vault 0; step "Memory vault wiring removed"; }
 	if [[ ${CHECKED[0]} == 1 ]]; then
 		for dir in "${A_SKILLS[@]}"; do for e in "$dir"/*; do is_ours "$e" && rm -f "$e"; done; done
 		step "Skill links removed"
@@ -765,6 +825,18 @@ if has "$SEL_AGENTS" claude; then
 	step "Reminder hook: $HOOK"
 	if [[ "$HOOK" == off ]]; then set_claude_hook 0; else set_claude_hook 1; fi
 else set_claude_hook 0; fi
+
+USE_VAULT=""
+for i in "${!L_NAME[@]}"; do has "${L_GROUPS[i]}" memory && has "$PICKED" "${L_NAME[i]}" && USE_VAULT=1; done
+if [[ -n "$USE_VAULT" ]]; then
+	if [[ -n "$ASK" && -z "${STANLER_SKILLS_VAULT:-}" && -z "$SAVED_VAULT" ]]; then
+		read -r -p "│  Memory vault folder [$VAULT_DIR]: " reply </dev/tty || reply=""
+		[[ -n "${reply// /}" ]] && VAULT_DIR="$(trim "${reply/#\~/$HOME}")"
+	fi
+	step "Memory vault: $VAULT_DIR"
+	install_obsidian
+	set_vault 1
+elif [[ -n "$SAVED_VAULT" ]]; then set_vault 0; fi
 
 install_launcher
 save_settings

@@ -44,6 +44,8 @@ Match the task to a row below and use the skills in that order. Skip a skill tha
 | End of session | project | `retro`, `handoff` |
 | Write or edit a skill, AGENTS.md, CLAUDE.md | project | `writing-for-agents` |
 | Need a skill the pack doesn't have | any | `find-skills` |
+| Start of work: what did we decide before? | any | `vault-recall` |
+| Decision, lesson, status worth keeping | any | `vault-save` (new repo: `vault-init-project`; messy vault: `vault-curate`) |
 
 ## 3. When the right skill is in another mode
 

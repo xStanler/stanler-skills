@@ -81,3 +81,7 @@ find-skills                    agent-tooling                   vercel-labs/skill
 # --- general purpose
 caveman                        general,competitive-coding      JuliusBrussee/caveman           c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97  skills/caveman
 wait-what                      general                         mattpocock/skills               61703f8f71d668e40369940cc95e0d758d02e67b  skills/productivity/wait-what
+vault-recall                   memory                          local                           -                                         skills/vault-recall
+vault-save                     memory                          local                           -                                         skills/vault-save
+vault-init-project             memory                          local                           -                                         skills/vault-init-project
+vault-curate                   memory                          local                           -                                         skills/vault-curate
